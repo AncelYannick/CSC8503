@@ -307,7 +307,7 @@ void TutorialGame::InitWorld() {
 
 	//InitGameExamples();	
 	InitDefaultFloor();	
-	//BridgeConstraintTest();
+	BridgeConstraintTest();
 	
 }
 
