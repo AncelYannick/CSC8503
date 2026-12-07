@@ -31,11 +31,39 @@
 using namespace NCL;
 using namespace CSC8503;
 
+vector < Vector3 > testNodes;
 void TestPathfinding() {
+	NavigationGrid grid("TestGrid1.txt");
+	
+	NavigationPath outPath;
+	
+	Vector3 startPos(80, 0, 10);
+	Vector3 endPos(80, 0, 80);
+	
+	bool found = grid.FindPath(startPos, endPos, outPath);
+	
+	Vector3 pos;
+	while (outPath.PopWaypoint(pos)) {
+		testNodes.push_back(pos);
+		
+	}
+	
+}
+void DisplayPathfinding() {
+
+	for (int i = 1; i < testNodes.size(); ++i) {
+		Vector3 a = testNodes[i - 1];
+		Vector3 b = testNodes[i];
+		
+		std::cout << "Drawing line from " << a << " to " << b << std::endl;
+		Debug::DrawLine(a, b, Vector4(0, 1, 0, 1));
+		
+	}
+	std::cout << "end" << std::endl;
+	
 }
 
-void DisplayPathfinding() {
-}
+
 
 void TestStateMachine() {
 
@@ -56,7 +84,8 @@ hide or show the
 int main() {
 	TestStateMachine();
 	TestPathfinding();
-
+	
+	
 	NCL::WindowInitialisation windotInit{
 		.width = 1280,
 		.height = 720,
@@ -99,6 +128,7 @@ int main() {
 
 	w->GetTimer().GetTimeDeltaSeconds(); //Clear the timer so we don't get a larget first dt!
 	while (w->UpdateWindow() && !Window::GetKeyboard()->KeyDown(KeyCodes::ESCAPE)) {
+		
 		float dt = w->GetTimer().GetTimeDeltaSeconds();
 		if (dt > 0.1f) {
 			std::cout << "Skipping large time delta" << std::endl;
@@ -121,8 +151,9 @@ int main() {
 		world->UpdateWorld(dt);
 		physics->Update(dt);
 		game->PostPhysicsUpdate();
-
+		DisplayPathfinding();
 		renderer->RenderFrame(dt);
+		
 
 		Debug::UpdateRenderables(dt);
 	}
