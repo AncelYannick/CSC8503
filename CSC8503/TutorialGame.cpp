@@ -158,6 +158,11 @@ void TutorialGame::UpdateGame(float dt) {
 
 	SelectObject();
 	MoveSelectedObject();
+
+	if (testStateObject) {
+		testStateObject -> Update(dt);
+	
+	}
 }
 /*
 This is called after the game + physics have ran, but BEFORE rendering occurs
@@ -307,7 +312,8 @@ void TutorialGame::InitWorld() {
 
 	//InitGameExamples();	
 	InitDefaultFloor();	
-	BridgeConstraintTest();
+	//BridgeConstraintTest();
+	testStateObject = AddStateObjectToWorld(Vector3(0, 10, 0));
 	
 }
 
@@ -704,4 +710,21 @@ void TutorialGame::BridgeConstraintTest() {
 		end, maxDistance);
 	world.AddConstraint(constraint);
 	
+}
+
+StateGameObject* TutorialGame::AddStateObjectToWorld(const Vector3& position) {
+	float meshSize = 2.0f;
+	float inverseMass = 0.5f;
+	StateGameObject* stateObj = new StateGameObject();
+	AABBVolume* volume = new AABBVolume(Vector3(0.3f, 0.9f, 0.3f) * meshSize);
+	stateObj->SetBoundingVolume(volume);
+	stateObj->GetTransform()
+		.SetScale(Vector3(meshSize, meshSize, meshSize))
+		.SetPosition(position);
+	stateObj->SetRenderObject(new RenderObject(stateObj->GetTransform(), cubeMesh, checkerMaterial));
+	stateObj->SetPhysicsObject(new PhysicsObject(stateObj->GetTransform(), stateObj->GetBoundingVolume()));
+	stateObj->GetPhysicsObject()->SetInverseMass(inverseMass);
+	stateObj->GetPhysicsObject()->InitSphereInertia();
+	world.AddGameObject(stateObj);
+	return stateObj;
 }
