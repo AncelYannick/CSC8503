@@ -79,6 +79,13 @@ GameTechOpenGLRenderer::GameTechOpenGLRenderer(GameWorld& world) : OGLRenderer(*
 
 	SetDebugStringBufferSizes(10000);
 	SetDebugLineBufferSizes(1000);
+
+	//Debug quad for drawing tex
+	debugTexMesh = new OGLMesh();
+	debugTexMesh->SetVertexPositions({ Vector3(-1, 1,0), Vector3(-1,-1,0) , Vector3(1,-1,0) , Vector3(1,1,0) });
+	debugTexMesh->SetVertexTextureCoords({ Vector2(0, 1), Vector2(0,0) , Vector2(1,0) , Vector2(1,1) });
+	debugTexMesh->SetVertexIndices({ 0,1,2,2,3,0 });
+	debugTexMesh->UploadToGPU();
 }
 
 GameTechOpenGLRenderer::~GameTechOpenGLRenderer()	{
@@ -155,7 +162,9 @@ void GameTechOpenGLRenderer::RenderFrame() {
 	glDisable(GL_DEPTH_TEST);
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 	DebugLinePass();
+	DebugTexturePass();
 	DebugTextPass();
+	
 	glDisable(GL_BLEND);
 	glEnable(GL_DEPTH_TEST);
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -211,7 +220,9 @@ void GameTechOpenGLRenderer::ShadowMapPass() {
 
 	BindShader(*shadowShader);
 
-	int mvpLocation			= glGetUniformLocation(shadowShader->GetProgramID(), "mvpMatrix");
+	const int projLocation	= glGetUniformLocation(shadowShader->GetProgramID(), "projMatrix");
+	const int viewLocation	= glGetUniformLocation(shadowShader->GetProgramID(), "viewMatrix");
+	const int modelLocation = glGetUniformLocation(shadowShader->GetProgramID(), "modelMatrix");
 	const int animLocation	= glGetUniformLocation(shadowShader->GetProgramID(), "hasAnim");
 
 	Matrix4 shadowViewMatrix = Matrix::View(gameWorld.GetSunPosition(), Vector3(0, 0, 0), Vector3(0, 1, 0));
@@ -221,10 +232,16 @@ void GameTechOpenGLRenderer::ShadowMapPass() {
 
 	shadowMatrix = biasMatrix * mvMatrix; //we'll use this one later on
 
+	glUniformMatrix4fv(projLocation, 1, false, (float*)&shadowProjMatrix);
+	glUniformMatrix4fv(viewLocation, 1, false, (float*)&shadowViewMatrix);
+
 	for (const auto&i : activeOpaqueObjects) {
 		Matrix4 modelMatrix = (*i).GetTransform().GetMatrix();
-		Matrix4 mvpMatrix	= mvMatrix * modelMatrix;
-		glUniformMatrix4fv(mvpLocation, 1, false, (float*)&mvpMatrix);
+		Matrix4 offset		= Matrix::Translation((*i).GetDrawOffset());
+
+		Matrix4 offsetModel = modelMatrix * offset;
+
+		glUniformMatrix4fv(modelLocation, 1, false, (float*)&offsetModel);
 
 		if (!(*i).GetSkeleton().empty()) {
 			OGLBuffer* joints = (OGLBuffer*)(*i).GetGPUBuffer();
@@ -239,9 +256,20 @@ void GameTechOpenGLRenderer::ShadowMapPass() {
 	}
 	for (const auto& i : activeGLTFObjects) {
 		Matrix4 modelMatrix = (*i).GetTransform().GetMatrix();
-		Matrix4 mvpMatrix = mvMatrix * modelMatrix;
-		glUniformMatrix4fv(mvpLocation, 1, false, (float*)&mvpMatrix);
+		Matrix4 offset = Matrix::Translation((*i).GetDrawOffset());
 
+		Matrix4 offsetModel = modelMatrix * offset;
+
+		glUniformMatrix4fv(modelLocation, 1, false, (float*)&offsetModel);
+
+		if (!(*i).GetSkeleton().empty()) {
+			OGLBuffer* joints = (OGLBuffer*)(*i).GetGPUBuffer();
+			BindBufferAsUBO(*joints, 0);
+			glUniform1i(animLocation, 1);
+		}
+		else {
+			glUniform1i(animLocation, 0);
+		}
 		RenderGLTFObject(this, i);
 	}
 
@@ -293,8 +321,8 @@ void GameTechOpenGLRenderer::RenderGLTFObject(GameTechOpenGLRenderer* renderer, 
 				OGLMesh* m = (OGLMesh*)s->meshes[node.meshID].get();
 				//Absolutely fantastic...
 				Matrix4 modelMat = o->GetTransform().GetMatrix() * node.worldMatrix;
-
-				renderer->SendUniform("modelMatrix", modelMat);
+				Matrix4 offset = Matrix::Translation(o->GetDrawOffset());
+				renderer->SendUniform("modelMatrix", modelMat * offset);
 
 				renderer->BindMesh(*m);
 				int layerCount = m->GetSubMeshCount();
@@ -443,6 +471,9 @@ void GameTechOpenGLRenderer::SceneDrawPass(const std::vector<const RenderObject*
 		}
 
 		Matrix4 modelMatrix = (*i).GetTransform().GetMatrix();
+		Matrix4 offset = Matrix::Translation((*i).GetDrawOffset());
+		modelMatrix = modelMatrix * offset;
+
 		glUniformMatrix4fv(modelLocation, 1, false, (float*)&modelMatrix);
 
 		Matrix4 fullShadowMat = shadowMatrix * modelMatrix;
@@ -511,7 +542,6 @@ void GameTechOpenGLRenderer::DebugLinePass() {
 	glBindBuffer(GL_ARRAY_BUFFER, lineVertVBO);
 	glBufferSubData(GL_ARRAY_BUFFER, 0, frameLineCount * sizeof(Debug::DebugLineEntry), lines.data());
 	
-
 	glBindVertexArray(lineVAO);
 	glDrawArrays(GL_LINES, 0, frameLineCount);
 	glBindVertexArray(0);
@@ -568,6 +598,54 @@ void GameTechOpenGLRenderer::DebugTextPass() {
 	glBindVertexArray(textVAO);
 	glDrawArrays(GL_TRIANGLES, 0, frameVertCount);
 	glBindVertexArray(0);
+}
+
+void GameTechOpenGLRenderer::DebugTexturePass() {
+	const std::vector<Debug::DebugTexEntry>& texEntries = Debug::GetDebugTex();
+	if (texEntries.empty()) {
+		return;
+	}
+
+	BindShader(*debugShader);
+	
+	Matrix4 proj = Matrix::Orthographic(0.0f, 100.0f, 100.0f, 0.0f, -1.0f, 1.0f);
+
+	int matSlot = glGetUniformLocation(debugShader->GetProgramID(), "viewProjMatrix");
+	glUniformMatrix4fv(matSlot, 1, false, (float*)proj.array);
+
+	GLuint texSlot = glGetUniformLocation(debugShader->GetProgramID(), "useTexture");
+	glUniform1i(texSlot, 2);
+
+	GLuint useColourSlot = glGetUniformLocation(debugShader->GetProgramID(), "useColour");
+	glUniform1i(useColourSlot, 1);
+
+	GLuint colourSlot = glGetUniformLocation(debugShader->GetProgramID(), "texColour");
+
+	BindMesh(*debugTexMesh);
+
+	glActiveTexture(GL_TEXTURE0);
+
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+
+	for (const auto& tex : texEntries) {
+		OGLTexture* t = (OGLTexture*)tex.t;
+		glBindTexture(GL_TEXTURE_2D, t->GetObjectID());
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+		BindTextureToShader(*t, "mainTex", 0);
+
+		Matrix4 transform = Matrix::Translation(Vector3(tex.position.x, tex.position.y, 0)) * Matrix::Scale(Vector3(tex.scale.x, tex.scale.y, 1.0f));
+		Matrix4 finalMatrix = proj * transform;
+
+		glUniformMatrix4fv(matSlot, 1, false, (float*)finalMatrix.array);
+
+		glUniform4f(colourSlot, tex.colour.x, tex.colour.y, tex.colour.z, tex.colour.w);
+
+		DrawBoundMesh();
+	}
+
+	glUniform1i(useColourSlot, 0);
 }
 
 Texture* GameTechOpenGLRenderer::LoadTexture(const std::string& name) {
