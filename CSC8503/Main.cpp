@@ -55,11 +55,11 @@ void DisplayPathfinding() {
 		Vector3 a = testNodes[i - 1];
 		Vector3 b = testNodes[i];
 		
-		std::cout << "Drawing line from " << a << " to " << b << std::endl;
+		//std::cout << "Drawing line from " << a << " to " << b << std::endl;
 		Debug::DrawLine(a, b, Vector4(0, 1, 0, 1));
 		
 	}
-	std::cout << "end" << std::endl;
+	//std::cout << "end" << std::endl;
 	
 }
 
@@ -203,7 +203,7 @@ void TestBehaviourTree() {
 		behaviourTimer = 0.0f;
 		distanceToTarget = rand() % 250;
 		BehaviourState state = Ongoing;
-		std::cout << "We ’ re going on an adventure !\n";
+		std::cout << "We’re going on an adventure !\n";
 		while (state == Ongoing) {
 			state = rootSequence->Execute(1.0f); // fake dt
 
@@ -312,9 +312,52 @@ void TestPushdownAutomata(Window* w) {
 	
 }
 
+/*
+
+void TestNetworking() {
+
+	
+	int port = NetworkSystem::GetDefaultPort();
+	NetworkSystem::InitialiseServer(port);
+
+	NetworkSystem::InitialiseClient(127, 0, 0, 1,port);
+	
+	TestPacketReceiver serverReceiver(" Server ");
+	TestPacketReceiver clientReceiver(" Client ");
+	
+	int port = NetworkBase::GetDefaultPort();
+	
+	GameServer * server = new GameServer(port, 1);
+	GameClient * client = new GameClient();
+	
+	server -> RegisterPacketHandler(String_Message, &serverReceiver);
+	client -> RegisterPacketHandler(String_Message, &clientReceiver);
+	
+	bool canConnect = client -> Connect(127, 0, 0, 1, port);
+
+	for (int i = 0; i < 100; ++i) {
+		server -> SendGlobalPacket(
+		StringPacket(" Server says hello ! " + std::to_string(i)));
+		
+		client -> SendPacket(
+				StringPacket(" Client says hello ! " + std::to_string(i)));
+		
+		server - > UpdateServer();
+		client - > UpdateClient();
+		
+		std::this_thread::sleep_for(std::chrono::milliseconds(10));
+		
+	}
+
+	NetworkBase::Destroy();
+	
+}
+
+*/
+
 int main() {
 	//TestStateMachine();
-	//TestPathfinding();
+	TestPathfinding();
 	//TestBehaviourTree();
 	
 	NCL::WindowInitialisation windotInit{
@@ -353,7 +396,7 @@ int main() {
 	c->MapAxis(3, "XLook");
 	c->MapAxis(4, "YLook");
 
-#define GAME TutorialGame
+#define GAME NetworkedGame
 	//TestPushdownAutomata(w);
 	std::unique_ptr<GAME> game = std::make_unique<GAME>(*world, *renderer, *physics, *c);
 

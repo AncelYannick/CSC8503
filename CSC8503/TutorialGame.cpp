@@ -617,6 +617,8 @@ bool TutorialGame::SelectObject() {
 		Debug::Print("Press Q to change to camera mode!", Vector2(5, 85));
 
 		if (Window::GetMouse()->ButtonDown(NCL::MouseButtons::Left)) {
+			std::cout << "Hit " << std::endl;
+			//Debug::Print("Press Q to change to camera mode!", Vector2(5, 60));
 			if (selectionObject) {	//set colour to deselected;
 				selectionObject->GetRenderObject()->SetColour(Vector4(1, 1, 1, 1));
 				selectionObject = nullptr;
@@ -626,6 +628,8 @@ bool TutorialGame::SelectObject() {
 
 			RayCollision closestCollision;
 			if (world.Raycast(ray, closestCollision, true)) {
+
+				std::cout << "Hit " << std::endl;
 				selectionObject = (GameObject*)closestCollision.node;
 
 				selectionObject->GetRenderObject()->SetColour(Vector4(0, 1, 0, 1));

@@ -38,6 +38,8 @@ void NetworkedGame::UpdateGame(float dt) {
 		timeToNextPacket += 1.0f / 20.0f; //20hz server/client update
 	}
 
+
+	
 	if (IsServer()) {
 		UpdateAsServer(dt);
 	}
@@ -45,7 +47,10 @@ void NetworkedGame::UpdateGame(float dt) {
 		UpdateAsClient(dt);
 	}
 
+
+
 	if (!IsServer() && Window::GetKeyboard()->KeyPressed(KeyCodes::F9)) {
+		
 		InitialiseServer(NetworkSystem::GetDefaultPort(), 4);
 	}
 	if (!IsClient() && Window::GetKeyboard()->KeyPressed(KeyCodes::F10)) {
@@ -77,7 +82,7 @@ void NetworkedGame::UpdateAsServer(float dt) {
 }
 
 void NetworkedGame::UpdateAsClient(float dt) {
-	if (Window::GetKeyboard()->KeyPressed(KeyCodes::SPACE)) {
+	if (Window::GetKeyboard()->KeyPressed(KeyCodes::R)) {
 		//fire button pressed!	
  		ClientPacket newPacket;
 		newPacket.buttonstates[0] = 1;
